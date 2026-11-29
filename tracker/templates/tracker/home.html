@@ -65,8 +65,16 @@
           <label class="form-label" for="id_customer">Customer</label>
           {{ medicine_form.customer }}<div class="invalid-feedback" data-error-for="customer"></div>
           <div class="text-end mt-1"><button type="button" class="btn btn-link btn-sm p-0" id="openCustomerFromMedicine">Add a new customer</button></div>
-          <label class="form-label mt-3" for="medicine_name">Medicine name</label>
-          {{ medicine_form.name }}<div class="invalid-feedback" data-error-for="name"></div>
+          <label class="form-label mt-3">Medicines</label>
+          <div id="medicineNames">
+            <div class="input-group mb-2 medicine-name-row">
+              <input type="text" name="medicine_names" class="form-control" placeholder="Medicine name" autocomplete="off">
+              <button class="btn btn-outline-secondary remove-medicine-name" type="button" aria-label="Remove medicine" disabled>×</button>
+              <div class="invalid-feedback" data-error-for="medicine_0"></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-link btn-sm p-0" id="addMedicineName">＋ Add another medicine</button>
+          <div class="invalid-feedback d-block" data-error-for="medicine_names"></div>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-success" type="submit">Save medicine</button></div>
       </form>
@@ -157,14 +165,38 @@
 
   function showFormErrors(form, errors) {
     Object.entries(errors).forEach(([fieldName, messages]) => {
-      const field = form.querySelector(`[name="${fieldName}"]`);
       const error = form.querySelector(`[data-error-for="${fieldName}"]`);
+      const field = fieldName.startsWith('medicine_') && error
+        ? error.closest('.medicine-name-row').querySelector('input')
+        : form.querySelector(`[name="${fieldName}"]`);
       if (field && error) {
         field.classList.add('is-invalid');
         error.textContent = messages.map((message) => message.message).join(' ');
       }
     });
   }
+
+  const medicineNames = document.getElementById('medicineNames');
+  function refreshMedicineRows() {
+    const rows = [...medicineNames.querySelectorAll('.medicine-name-row')];
+    rows.forEach((row, index) => {
+      row.querySelector('[data-error-for]').dataset.errorFor = `medicine_${index}`;
+      row.querySelector('.remove-medicine-name').disabled = rows.length === 1;
+    });
+  }
+  document.getElementById('addMedicineName').addEventListener('click', () => {
+    const row = document.createElement('div');
+    row.className = 'input-group mb-2 medicine-name-row';
+    row.innerHTML = '<input type="text" name="medicine_names" class="form-control" placeholder="Medicine name" autocomplete="off"><button class="btn btn-outline-secondary remove-medicine-name" type="button" aria-label="Remove medicine">×</button><div class="invalid-feedback" data-error-for=""></div>';
+    medicineNames.append(row);
+    refreshMedicineRows();
+    row.querySelector('input').focus();
+  });
+  medicineNames.addEventListener('click', (event) => {
+    if (!event.target.closest('.remove-medicine-name')) return;
+    event.target.closest('.medicine-name-row').remove();
+    refreshMedicineRows();
+  });
 
   document.getElementById('customerForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -186,28 +218,31 @@
     const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
     const result = await response.json();
     if (!response.ok) { showFormErrors(form, result.errors); return; }
+    result.medicines.forEach((medicine) => {
     const row = document.createElement('div');
     row.className = 'row item';
-    row.dataset.search = `${result.name} ${result.customer} ${result.phone}`.toLowerCase();
+    row.dataset.search = `${medicine.name} ${medicine.customer} ${medicine.phone}`.toLowerCase();
     const avatar = document.createElement('div'); avatar.className = 'avatar'; avatar.textContent = '💊';
     const meta = document.createElement('div'); meta.className = 'meta';
-    const name = document.createElement('b'); name.textContent = result.name;
-    const customer = document.createElement('span'); customer.textContent = result.customer + (result.phone ? ` · ${result.phone}` : '');
+    const name = document.createElement('b'); name.textContent = medicine.name;
+    const customer = document.createElement('span'); customer.textContent = medicine.customer + (medicine.phone ? ` · ${medicine.phone}` : '');
     meta.append(name, customer);
     const deleteButton = document.createElement('button');
     deleteButton.className = 'delete-medicine';
     deleteButton.type = 'button';
     deleteButton.textContent = '×';
-    deleteButton.setAttribute('aria-label', `Delete ${result.name}`);
+    deleteButton.setAttribute('aria-label', `Delete ${medicine.name}`);
     deleteButton.title = 'Delete medicine';
-    deleteButton.dataset.deleteUrl = result.delete_url;
+    deleteButton.dataset.deleteUrl = medicine.delete_url;
     row.append(avatar, meta, deleteButton); document.getElementById('list').prepend(row);
     items.unshift(row);
     row.hidden = !row.dataset.search.includes(q.value.trim().toLowerCase());
+    });
     const visibleItems = items.filter((item) => !item.hidden).length;
     none.hidden = visibleItems > 0;
     if (items.length) none.textContent = 'No matches.';
     form.reset();
+    medicineNames.innerHTML = '<div class="input-group mb-2 medicine-name-row"><input type="text" name="medicine_names" class="form-control" placeholder="Medicine name" autocomplete="off"><button class="btn btn-outline-secondary remove-medicine-name" type="button" aria-label="Remove medicine" disabled>×</button><div class="invalid-feedback" data-error-for="medicine_0"></div></div>';
     medicineModal.hide();
   });
 
