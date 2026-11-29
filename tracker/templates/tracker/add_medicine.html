@@ -1,0 +1,163 @@
+{% extends "tracker/base.html" %}
+{% block content %}
+<style>
+  #medicineForm { gap: 10px; padding: 12px 16px; }
+  #medicineForm .medicine-name-row { margin-bottom: 6px !important; align-items: flex-end; }
+  #addMedicineName { margin-top: 4px; }
+  #medicineForm > div { margin-bottom: 2px; }
+
+  /* underline-style input (like Qty) */
+  #medicineForm .medicine-name-row input.form-control {
+    border: 0 !important;
+    border-bottom: 1px solid #adb5bd !important;
+    border-radius: 0 !important;
+    background-color: transparent;
+    background-image: none !important;   /* hides Bootstrap's red invalid icon */
+    box-shadow: none !important;
+    padding: 6px 2px;
+    min-height: 38px;
+    font-size: 16px;
+  }
+  #medicineForm .medicine-name-row input.form-control:focus {
+    border-bottom-color: #198754 !important;
+    box-shadow: 0 1px 0 0 #198754 !important;
+  }
+  #medicineForm .medicine-name-row input.form-control.is-invalid {
+    border-bottom-color: #dc3545 !important;
+  }
+  #medicineForm .medicine-name-row input.form-control::placeholder {
+    color: #8a8f98;
+  }
+
+  /* remove button: plain, borderless */
+  #medicineForm .medicine-name-row button {
+    border: 0 !important;
+    background: transparent !important;
+    color: #6c757d;
+    min-width: 40px;
+    padding: 4px 10px;
+    border-radius: 50% !important;
+  }
+  #medicineForm .medicine-name-row button:hover:not(:disabled) { color: #dc3545; }
+  #medicineForm .medicine-name-row button:disabled { opacity: .35; }
+</style>
+<header>
+  <a class="back" href="{% url 'home' %}" aria-label="Back">←</a>
+  <h1>Add medicines</h1>
+</header>
+<form id="medicineForm" method="post" action="{% url 'add_medicine' %}">
+  {% csrf_token %}
+  <div>
+    <label for="id_customer">Customer</label>
+    <div class="d-flex align-items-center gap-2">
+      <div class="flex-grow-1">{{ medicine_form.customer }}</div>
+      <button type="button" class="btn btn-outline-success btn-sm customer-add-icon" data-bs-toggle="modal" data-bs-target="#customerModal" aria-label="Add a new customer" title="Add a new customer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="invalid-feedback" data-error-for="customer"></div>
+  </div>
+  <div>
+    <label>Medicines</label>
+    <div id="medicineNames">
+      <div class="input-group mb-2 medicine-name-row">
+        <input type="text" name="medicine_names" class="form-control" placeholder="Medicine name" autocomplete="off">
+        <button class="btn btn-outline-secondary remove-medicine-name" type="button" aria-label="Remove medicine" disabled>×</button>
+        <div class="invalid-feedback" data-error-for="medicine_0"></div>
+      </div>
+    </div>
+    <button type="button" class="btn btn-link btn-sm px-0" id="addMedicineName">＋ Add another medicine</button>
+    <div class="invalid-feedback d-block" data-error-for="medicine_names"></div>
+  </div>
+  <button class="save" type="submit">Save medicines</button>
+</form>
+
+<div class="modal fade" id="customerModal" tabindex="-1" aria-labelledby="customerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="customerForm" method="post" action="{% url 'add_customer' %}">
+        {% csrf_token %}
+        <div class="modal-header"><h2 class="modal-title fs-5" id="customerModalLabel">Add customer</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body">
+          <label class="form-label" for="customer_name">Customer name</label>
+          {{ customer_form.name }}<div class="invalid-feedback" data-error-for="name"></div>
+          <label class="form-label mt-3" for="id_phone">Phone (optional)</label>
+          {{ customer_form.phone }}<div class="invalid-feedback" data-error-for="phone"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-success" type="submit">Save customer</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  const form = document.getElementById('medicineForm');
+  const medicineNames = document.getElementById('medicineNames');
+  const customerModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('customerModal'));
+  $('#id_customer').select2({ width: '100%', placeholder: 'Select a customer', allowClear: true });
+
+  function clearErrors(formElement) {
+    formElement.querySelectorAll('.is-invalid').forEach((field) => field.classList.remove('is-invalid'));
+    formElement.querySelectorAll('[data-error-for]').forEach((error) => { error.textContent = ''; });
+  }
+  function showErrors(formElement, errors) {
+    Object.entries(errors).forEach(([fieldName, messages]) => {
+      const error = formElement.querySelector(`[data-error-for="${fieldName}"]`);
+      const field = fieldName.startsWith('medicine_') && error
+        ? error.closest('.medicine-name-row').querySelector('input')
+        : formElement.querySelector(`[name="${fieldName}"]`);
+      if (field && error) {
+        field.classList.add('is-invalid');
+        error.textContent = messages.map((message) => message.message).join(' ');
+      }
+    });
+  }
+  function refreshRows() {
+    const rows = [...medicineNames.querySelectorAll('.medicine-name-row')];
+    rows.forEach((row, index) => {
+      row.querySelector('[data-error-for]').dataset.errorFor = `medicine_${index}`;
+      row.querySelector('.remove-medicine-name').disabled = rows.length === 1;
+    });
+  }
+  document.getElementById('addMedicineName').addEventListener('click', () => {
+    const row = document.createElement('div');
+    row.className = 'input-group mb-2 medicine-name-row';
+    row.innerHTML = '<input type="text" name="medicine_names" class="form-control" placeholder="Medicine name" autocomplete="off"><button class="btn btn-outline-secondary remove-medicine-name" type="button" aria-label="Remove medicine">×</button><div class="invalid-feedback" data-error-for=""></div>';
+    medicineNames.append(row);
+    refreshRows();
+    row.querySelector('input').focus();
+  });
+  medicineNames.addEventListener('click', (event) => {
+    if (!event.target.closest('.remove-medicine-name')) return;
+    event.target.closest('.medicine-name-row').remove();
+    refreshRows();
+  });
+
+  document.getElementById('customer_name').addEventListener('input', (event) => {
+    const input = event.currentTarget;
+    const start = input.selectionStart, end = input.selectionEnd;
+    input.value = input.value.toLowerCase();
+    input.setSelectionRange(start, end);
+  });
+  document.getElementById('customerForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const customerForm = event.currentTarget;
+    clearErrors(customerForm);
+    const response = await fetch(customerForm.action, { method: 'POST', body: new FormData(customerForm), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    const result = await response.json();
+    if (!response.ok) { showErrors(customerForm, result.errors); return; }
+    const option = new Option(result.name + (result.phone ? ` · ${result.phone}` : ''), result.id, true, true);
+    $('#id_customer').append(option).val(String(result.id)).trigger('change');
+    customerForm.reset();
+    customerModal.hide();
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearErrors(form);
+    const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    const result = await response.json();
+    if (!response.ok) { showErrors(form, result.errors); return; }
+    window.location.href = '{% url "home" %}';
+  });
+</script>
+{% endblock %}

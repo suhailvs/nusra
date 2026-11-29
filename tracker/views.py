@@ -36,8 +36,11 @@ def add_customer(request):
 
 
 def add_medicine(request):
-    if request.method != "POST":
-        return redirect("home")
+    if request.method == "GET":
+        return render(request, "tracker/add_medicine.html", {
+            "medicine_form": MedicineForm(),
+            "customer_form": CustomerForm(),
+        })
     names = request.POST.getlist("medicine_names") or [request.POST.get("name", "")]
     names = [name.strip() for name in names if name.strip()]
     if not names or not any(names):
